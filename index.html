@@ -1,0 +1,1155 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>ONEFix Kiosk</title>
+  <style>
+    :root {
+      --bg:       #FAF6EF;
+      --surface:  #FFFFFF;
+      --surf2:    #FFFDF8;
+      --surf3:    #FFF4DC;
+      --accent:   #F5A623;
+      --accent2:  #FFCF5A;
+      --accent-lt:#C96A12;
+      --brand-lt: #8A4B08;
+      --success:  #43a065;
+      --danger:   #e0584f;
+      --warning:  #ca8a04;
+      --text:     #2B2926;
+      --text2:    #7A736A;
+      --text3:    #A39B8E;
+      --border:   #EADFCB;
+      --r:        16px;
+      --rsm:      10px;
+    }
+    * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+    html, body {
+      width:100%; min-height:100vh; color:var(--text);
+      font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;
+      -webkit-font-smoothing:antialiased;
+      background-color:var(--bg);
+      background-image:
+        radial-gradient(1100px 560px at 50% -12%, rgba(255,217,61,.38), transparent 60%),
+        radial-gradient(800px 500px at 100% 0%, rgba(245,166,35,.16), transparent 55%);
+      background-attachment:fixed;
+    }
+
+    .screen { display:none; min-height:100vh; padding:22px 16px 54px;
+      flex-direction:column; align-items:center; }
+    .screen.active { display:flex; animation:fade .35s ease; }
+    #s-loading, #s-result { justify-content:center; }
+    @keyframes fade { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+
+    .hdr { width:100%; max-width:460px; display:flex; align-items:center;
+      justify-content:space-between; margin-bottom:22px;
+      padding-bottom:16px; border-bottom:1px solid var(--border); }
+    .brand { font-size:20px; font-weight:900; color:var(--text); letter-spacing:-.5px; }
+    .brand span { color:var(--accent-lt); }
+    .brand-tag { font-size:10px; color:var(--text3); letter-spacing:2px;
+      text-transform:uppercase; margin-left:8px; vertical-align:middle;
+      border:1px solid var(--border); padding:3px 7px; border-radius:99px; }
+    .back-btn { background:none; border:none; color:var(--text2); font-size:14px;
+      cursor:pointer; padding:6px 0; display:flex; align-items:center; gap:6px;
+      font-family:inherit; font-weight:600; }
+    .back-btn:active { color:var(--accent-lt); }
+
+    .card { width:100%; max-width:460px; background:var(--surface);
+      border:1px solid var(--border); border-radius:var(--r);
+      padding:20px; margin-bottom:12px;
+      box-shadow:0 1px 2px rgba(90,65,25,.05), 0 18px 40px -20px rgba(120,80,20,.30); }
+    .card-sm { padding:16px; }
+
+    .eq-top { display:flex; justify-content:space-between;
+      align-items:flex-start; gap:10px; margin-bottom:12px; }
+    .eq-name { font-size:22px; font-weight:800; line-height:1.15; letter-spacing:-.3px; }
+    .eq-code { font-size:12px; color:var(--text2); margin-top:4px; }
+
+    .badges { display:flex; gap:6px; flex-wrap:wrap; align-items:center; margin-bottom:14px; }
+    .badge { display:inline-flex; align-items:center; gap:6px;
+      font-size:12px; font-weight:700; padding:5px 11px;
+      border-radius:99px; white-space:nowrap; }
+    .b-active  { background:rgba(22,163,74,.15);  color:#2F765E; border:1px solid rgba(22,163,74,.35); }
+    .b-idle    { background:rgba(100,116,139,.14); color:var(--text2); border:1px solid var(--border); }
+    .b-elapsed { background:rgba(202,138,4,.15);  color:#8A6508; border:1px solid rgba(202,138,4,.3); }
+    .b-type    { background:rgba(238,132,32,.16); color:var(--brand-lt); border:1px solid rgba(238,132,32,.35);
+      font-size:11px; font-weight:600; }
+    .dot { width:7px; height:7px; border-radius:50%; background:currentColor; flex-shrink:0;
+      box-shadow:0 0 0 3px rgba(0,0,0,.04); }
+
+    .irow { display:flex; align-items:center; gap:10px; padding:9px 0;
+      font-size:14px; border-top:1px solid var(--border); }
+    .irow:first-child { border-top:none; padding-top:2px; }
+    .irow-icon { color:var(--text3); flex-shrink:0; width:18px; text-align:center; font-size:15px; }
+    .irow-lbl  { color:var(--text2); min-width:88px; font-size:13px; }
+    .irow-val  { font-weight:600; }
+
+    .sec-title { width:100%; max-width:460px; font-size:21px; font-weight:800;
+      margin-bottom:18px; letter-spacing:-.3px; display:flex; align-items:center; gap:10px; }
+    .sec-title::before { content:''; width:4px; height:22px; border-radius:99px;
+      background:linear-gradient(180deg,var(--accent-lt),var(--accent)); }
+
+    .fg { width:100%; max-width:460px; margin-bottom:15px; }
+    label { display:block; font-size:11px; color:var(--text2); margin-bottom:7px;
+      font-weight:700; letter-spacing:.5px; text-transform:uppercase; }
+    select, input[type="number"], input[type="text"], textarea {
+      width:100%; padding:14px 15px;
+      background:var(--surf2); border:1px solid var(--border);
+      border-radius:var(--rsm); color:var(--text); font-size:15px;
+      -webkit-appearance:none; appearance:none; font-family:inherit;
+      transition:border-color .15s, box-shadow .15s; }
+    select:focus, input:focus, textarea:focus { outline:none;
+      border-color:var(--accent-lt); box-shadow:0 0 0 3px rgba(255,186,102,.18); }
+    select option { background:var(--surf2); }
+    textarea { min-height:110px; resize:vertical; line-height:1.5; }
+    .hint { font-size:12px; color:var(--text2); margin-top:6px; }
+
+    .btn { width:100%; max-width:460px; padding:16px; border-radius:var(--r);
+      border:none; font-size:16px; font-weight:700; cursor:pointer; letter-spacing:.2px;
+      margin-bottom:10px; transition:transform .1s, opacity .15s, box-shadow .15s;
+      font-family:inherit; color:#fff; }
+    .btn-blue, .btn-amber { color:#3A2508; }
+    .btn:active  { transform:scale(.985); opacity:.92; }
+    .btn:disabled { opacity:.45; cursor:not-allowed; box-shadow:none; }
+    .btn-blue  { background:linear-gradient(135deg,var(--accent2) 0%,var(--accent) 100%);
+      box-shadow:0 10px 24px -8px rgba(245,166,35,.6), inset 0 1px 0 rgba(255,255,255,.45); }
+    .btn-green { background:linear-gradient(135deg,#5BBF93 0%,#43a065 100%);
+      box-shadow:0 10px 24px -8px rgba(22,163,74,.6); }
+    .btn-red   { background:linear-gradient(135deg,#e8685f 0%,#e0584f 100%);
+      box-shadow:0 10px 24px -8px rgba(224,88,79,.55); }
+    .btn-amber { background:linear-gradient(135deg,#eab308 0%,#ca8a04 100%);
+      box-shadow:0 10px 24px -8px rgba(202,138,4,.55); }
+    .btn-ghost { background:#fff; color:var(--text);
+      border:1px solid var(--border); box-shadow:none; }
+    .row-tiempo { display:flex; gap:10px; }
+    .row-tiempo input { flex:1; min-width:0; }
+    .row-tiempo select { width:130px; flex:none; }
+
+    /* Selector Tiempo Ocio / Tiempo de Avería (Justificar Jornada) */
+    .jtipo-btn { flex:1; padding:10px; border-radius:10px; font-weight:700; font-size:13px;
+      border:1px solid var(--border); background:transparent; color:var(--text2);
+      cursor:pointer; font-family:inherit; }
+    .jtipo-btn.jtipo-active-ocio { border-color:rgba(246,201,69,.4); background:rgba(246,201,69,.18); color:#8A6508; }
+    .jtipo-btn.jtipo-active-paro { border-color:rgba(232,104,95,.4); background:rgba(232,104,95,.18); color:#B8433B; }
+
+    .btn-row { width:100%; max-width:460px; display:grid;
+      grid-template-columns:1fr 1fr; gap:10px; margin-bottom:10px; }
+    .btn-row .btn { margin-bottom:0; }
+
+    .spinner { width:46px; height:46px; border:4px solid rgba(255,186,102,.15);
+      border-top-color:var(--accent-lt); border-radius:50%;
+      animation:spin .8s linear infinite; margin-bottom:18px; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    .ld-txt { color:var(--text2); font-size:15px; }
+
+    #s-result { text-align:center; }
+    .ri { font-size:64px; line-height:1; margin-bottom:20px; }
+    .rt { font-size:23px; font-weight:800; margin-bottom:10px; letter-spacing:-.3px; }
+    .rm { font-size:14px; color:var(--text2); line-height:1.7;
+      margin-bottom:32px; max-width:320px; white-space:pre-line; }
+
+    .err-box { width:100%; max-width:460px;
+      background:rgba(224,88,79,.1); border:1px solid rgba(224,88,79,.3);
+      border-radius:var(--r); padding:16px;
+      font-size:14px; color:#C0433B; line-height:1.6; margin-bottom:16px; }
+
+    .spacer { flex:1; min-height:16px; }
+  </style>
+</head>
+<body>
+
+<!-- LOADING -->
+<div id="s-loading" class="screen active">
+  <div class="spinner"></div>
+  <p class="ld-txt">Verificando equipo...</p>
+</div>
+
+<!-- ERROR FATAL -->
+<div id="s-error" class="screen">
+  <div class="hdr">
+    <div><span class="brand">ONE<span>Fix</span></span><span class="brand-tag">Kiosk</span></div>
+  </div>
+  <div style="font-size:52px;margin-bottom:18px;text-align:center">⚠️</div>
+  <div style="font-size:20px;font-weight:700;margin-bottom:12px;text-align:center">QR Inválido</div>
+  <div id="err-msg" class="err-box"></div>
+</div>
+
+<!-- MAIN -->
+<div id="s-main" class="screen">
+  <div class="hdr">
+    <div><span class="brand">ONE<span>Fix</span></span><span class="brand-tag">Kiosk</span></div>
+  </div>
+
+  <div class="card">
+    <div class="eq-top">
+      <div>
+        <div class="eq-name" id="m-nombre"></div>
+        <div class="eq-code" id="m-codigo"></div>
+      </div>
+      <span class="badge b-type" id="m-tipo"></span>
+    </div>
+    <div class="badges">
+      <span class="badge" id="m-badge"></span>
+      <span class="badge b-elapsed" id="m-elapsed" style="display:none"></span>
+    </div>
+    <div id="m-info-rows"></div>
+  </div>
+
+  <div class="spacer"></div>
+
+  <div class="btn-row" id="m-row-act" style="display:none">
+    <button class="btn btn-red"  onclick="goFalla()">⚠ Falla</button>
+  </div>
+  <button class="btn btn-amber" id="btn-servicio" style="display:none" onclick="goServicio()">🔧 Servicio</button>
+  <button class="btn btn-green" id="btn-cerrar" style="display:none" onclick="goCerrar()">✓ Cerrar Turno</button>
+  <button class="btn btn-blue"  id="btn-iniciar" style="display:none" onclick="goIniciar()">▶ Iniciar Turno</button>
+</div>
+
+<!-- INICIAR TURNO -->
+<div id="s-iniciar" class="screen">
+  <div class="hdr">
+    <button class="back-btn" onclick="goMain()">
+      &#8249; Volver
+    </button>
+  </div>
+  <div class="sec-title">Iniciar Turno</div>
+
+  <div class="card card-sm" style="margin-bottom:20px">
+    <div style="font-size:11px;color:var(--text2);font-weight:700;letter-spacing:.4px;text-transform:uppercase">Equipo</div>
+    <div style="font-weight:600;font-size:16px;margin-top:5px" id="i-eq"></div>
+  </div>
+
+  <div class="fg">
+    <label>Operador responsable</label>
+    <input type="text" id="i-operador" list="i-op-list" placeholder="Selecciona o escribe el nombre...">
+    <datalist id="i-op-list"></datalist>
+    <div class="hint">Elige de la lista o escribe el nombre si no aparece.</div>
+  </div>
+
+  <div class="fg">
+    <label>Proyecto</label>
+    <select id="i-proyecto"><option value="">— Selecciona proyecto —</option></select>
+  </div>
+
+  <div class="fg">
+    <label id="i-horo-lbl">Horómetro inicial</label>
+    <input type="number" id="i-horo" min="0" step="0.1" placeholder="Ej: 1234.5">
+    <div class="hint" id="i-horo-hint"></div>
+  </div>
+
+  <div class="fg">
+    <label for="i-danado" style="display:flex;gap:12px;align-items:flex-start;padding:12px 14px;border-radius:12px;background:rgba(234,179,8,.10);border:1px solid rgba(234,179,8,.35);cursor:pointer;text-transform:none;letter-spacing:0;font-size:14px;font-weight:400;margin:0">
+      <input type="checkbox" id="i-danado" style="width:22px;height:22px;margin-top:1px;accent-color:#eab308;flex-shrink:0">
+      <span><b style="color:#eab308">⚠️ Reportar horómetro dañado / no avanza</b><br>
+      <span style="font-size:12px;color:var(--text2)">Márcalo si el horómetro está roto o no registra. Se creará automáticamente una falla para Mantenimiento y podrás escribir un valor estimado.</span></span>
+    </label>
+  </div>
+
+  <div class="spacer"></div>
+  <button class="btn btn-green" id="btn-ini-ok" onclick="submitIniciar()">Confirmar Inicio de Turno</button>
+  <button class="btn btn-ghost" onclick="goMain()">Cancelar</button>
+</div>
+
+<!-- CERRAR TURNO -->
+<div id="s-cerrar" class="screen">
+  <div class="hdr">
+    <button class="back-btn" onclick="goMain()">&#8249; Volver</button>
+  </div>
+  <div class="sec-title">Cerrar Turno</div>
+
+  <div class="card card-sm" style="margin-bottom:16px" id="c-info"></div>
+
+  <div class="fg">
+    <label id="c-horo-lbl">Horómetro final</label>
+    <input type="number" id="c-horo" min="0" step="0.1">
+    <div class="hint" id="c-horo-hint"></div>
+  </div>
+
+  <div class="spacer"></div>
+  <button class="btn btn-red" id="btn-cer-ok" onclick="submitCerrar()">Confirmar Cierre de Turno</button>
+  <button class="btn btn-ghost" onclick="goMain()">Cancelar</button>
+</div>
+
+<!-- REPORTAR FALLA -->
+<div id="s-falla" class="screen">
+  <div class="hdr">
+    <button class="back-btn" onclick="goMain()">&#8249; Volver</button>
+  </div>
+  <div class="sec-title">Reportar Falla</div>
+
+  <div class="card card-sm" style="margin-bottom:16px">
+    <div style="font-size:11px;color:var(--text2);font-weight:700;letter-spacing:.4px;text-transform:uppercase">Equipo</div>
+    <div style="font-weight:600;font-size:15px;margin-top:5px" id="f-eq"></div>
+    <div style="font-size:13px;color:var(--text2);margin-top:4px" id="f-op"></div>
+  </div>
+
+  <!-- Sistema afectado (se llena desde el backend; se oculta si no hay lista) -->
+  <div class="fg" id="f-fg-sistema">
+    <label>Sistema afectado</label>
+    <select id="f-sistema"><option value="">— Selecciona sistema —</option></select>
+  </div>
+
+  <div class="fg">
+    <label>Descripción de la falla *</label>
+    <textarea id="f-desc" placeholder="Describe qué está fallando: sistema, componente o síntoma observado..."></textarea>
+  </div>
+
+  <div class="fg">
+    <label>Tipo de reporte</label>
+    <select id="f-tipo" onchange="_toggleFTiempoParo()">
+      <option value="Solo Reporte">Solo Reporte — equipo sigue operando</option>
+      <option value="Paro Parcial">Avería Parcial — capacidad reducida</option>
+      <option value="Paro Total">Avería Total — equipo fuera de servicio</option>
+    </select>
+  </div>
+
+  <div class="fg" id="f-fg-tiempoparo" style="display:none">
+    <label>Tiempo de avería (horas) <span style="color:var(--text3);font-weight:400;text-transform:none;letter-spacing:0">(opcional)</span></label>
+    <input type="number" id="f-tiempoparo" min="0" step="0.1" placeholder="Ej: 2">
+    <div class="hint">Si ya sabés cuánto tiempo estuvo parado, indícalo — se suma al Historial de Horas.</div>
+  </div>
+
+  <div class="fg">
+    <label>Prioridad</label>
+    <select id="f-prio">
+      <option value="MEDIA">MEDIA</option>
+      <option value="ALTA">ALTA</option>
+      <option value="BAJA">BAJA</option>
+    </select>
+  </div>
+
+  <div class="spacer"></div>
+  <button class="btn btn-red" id="btn-falla-ok" onclick="submitFalla()">Enviar Reporte de Falla</button>
+  <button class="btn btn-ghost" onclick="goMain()">Cancelar</button>
+</div>
+
+<!-- SERVICIO / AVERÍA (servicio técnico o mecánico: NO es falla) -->
+<div id="s-servicio" class="screen">
+  <div class="hdr">
+    <button class="back-btn" onclick="goMain()">&#8249; Volver</button>
+  </div>
+  <div class="sec-title">Servicio / Avería</div>
+
+  <div class="card card-sm" style="margin-bottom:16px">
+    <div style="font-size:11px;color:var(--text2);font-weight:700;letter-spacing:.4px;text-transform:uppercase">Equipo</div>
+    <div style="font-weight:600;font-size:15px;margin-top:5px" id="sv-eq"></div>
+    <div style="font-size:13px;color:var(--text2);margin-top:4px" id="sv-op"></div>
+    <div class="hint" style="margin-top:10px">Tiempo que la máquina estuvo parada por un servicio técnico o mecánico (ej. engrase). No crea una falla; se suma a las horas de avería del turno.</div>
+  </div>
+
+  <div class="fg">
+    <label>Servicio realizado *</label>
+    <select id="sv-actividad"><option value="">— Selecciona servicio —</option></select>
+  </div>
+
+  <div class="fg">
+    <label>Tiempo de avería *</label>
+    <div class="row-tiempo">
+      <input type="number" id="sv-tiempo" min="0" step="any" placeholder="Ej: 30" oninput="_svCalc()">
+      <select id="sv-unidad" onchange="_svCalc()">
+        <option value="min">Minutos</option>
+        <option value="h">Horas</option>
+      </select>
+    </div>
+    <div class="hint" id="sv-calc"></div>
+  </div>
+
+  <div class="fg">
+    <label>Observación <span style="color:var(--text3);font-weight:400;text-transform:none;letter-spacing:0">(opcional)</span></label>
+    <input type="text" id="sv-desc" placeholder="Ej: engrase general realizado por mecánico">
+  </div>
+
+  <div class="spacer"></div>
+  <button class="btn btn-amber" id="btn-sv-ok" onclick="submitServicio()">Guardar Servicio</button>
+  <button class="btn btn-ghost" onclick="goMain()">Cancelar</button>
+</div>
+
+<!-- ACTIVIDAD -->
+<div id="s-actividad" class="screen">
+  <div class="hdr">
+    <button class="back-btn" onclick="volverDesdeActividad()">&#8249; Volver</button>
+  </div>
+  <div class="sec-title">Registrar Actividad</div>
+
+  <div class="card card-sm" style="margin-bottom:16px">
+    <div style="font-size:11px;color:var(--text2);font-weight:700;letter-spacing:.4px;text-transform:uppercase">Equipo</div>
+    <div style="font-weight:600;font-size:15px;margin-top:5px" id="a-eq"></div>
+    <div style="font-size:13px;color:var(--text2);margin-top:4px" id="a-turno"></div>
+  </div>
+
+  <div class="fg" id="a-fg-sel">
+    <label>Actividad *</label>
+    <select id="a-actividad"><option value="">— Selecciona actividad —</option></select>
+  </div>
+  <div class="fg" id="a-fg-txt" style="display:none">
+    <label>Actividad *</label>
+    <input type="text" id="a-actividad-txt" placeholder="Describe la actividad realizada">
+  </div>
+
+  <div class="fg">
+    <label>Descripción (opcional)</label>
+    <input type="text" id="a-desc" placeholder="Detalles adicionales">
+  </div>
+
+  <div class="fg">
+    <label id="a-horo-lbl">Horómetro final *</label>
+    <input type="number" id="a-horo" min="0" step="0.1">
+    <div class="hint" id="a-horo-hint"></div>
+  </div>
+
+  <div class="spacer"></div>
+  <button class="btn btn-blue" id="btn-act-ok" onclick="submitActividad()">Registrar Actividad</button>
+  <button class="btn btn-ghost" onclick="volverDesdeActividad()">Cancelar</button>
+</div>
+
+<!-- JUSTIFICAR JORNADA -->
+<div id="s-jornada" class="screen">
+  <div class="hdr">
+    <button class="back-btn" onclick="goMain()">&#8249; Volver</button>
+  </div>
+  <div class="sec-title">Justificar Jornada</div>
+
+  <div class="card card-sm" style="margin-bottom:14px">
+    <div style="font-size:13px;color:var(--text2);margin-bottom:12px;line-height:1.5">Faltan horas de jornada por justificar. Agregá un motivo de tiempo ocio.</div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0">
+      <span style="font-size:13px;color:#7acf9a">✅ Tiempo productivo</span>
+      <span style="font-size:13px;font-weight:700" id="j-horasAct">0.0 h</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0">
+      <span style="font-size:13px;color:#f08a82">⚠️ Tiempo de avería</span>
+      <span style="font-size:13px;font-weight:700" id="j-horasFalla">0.0 h</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0">
+      <span style="font-size:13px;color:#f6c945">☕ Tiempo ocio</span>
+      <span style="font-size:13px;font-weight:700" id="j-horasOcio">0.0 h</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-top:1px solid var(--border);margin-top:4px">
+      <span style="font-size:13px;font-weight:700">Total justificado</span>
+      <span style="font-size:13px;font-weight:700;color:var(--accent-lt)" id="j-total">0.0 h</span>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0">
+      <span style="font-size:13px;font-weight:700">Mínimo requerido <span id="j-dia" style="font-weight:400;color:var(--text3);font-size:11px"></span></span>
+      <span style="font-size:13px;font-weight:700" id="j-esperado">8.0 h</span>
+    </div>
+  </div>
+
+  <div id="j-alerta-falta" class="card card-sm" style="margin-bottom:14px;background:rgba(224,88,79,.1);border-color:rgba(224,88,79,.35)">
+    <div style="color:#C0433B;font-weight:700;font-size:14px">⚠ Faltan <span id="j-faltan-h">0</span>h sin justificar</div>
+  </div>
+  <div id="j-alerta-ok" class="card card-sm" style="margin-bottom:14px;background:rgba(22,163,74,.1);border-color:rgba(22,163,74,.35);display:none">
+    <div style="color:#7acf9a;font-weight:700;font-size:14px">✓ Jornada completa</div>
+  </div>
+
+  <div id="j-lista-ocio-wrap" class="card card-sm" style="margin-bottom:14px;display:none">
+    <div style="font-size:11px;color:var(--text2);font-weight:700;letter-spacing:.4px;text-transform:uppercase;margin-bottom:8px">Tiempos registrados</div>
+    <div id="j-lista-ocio"></div>
+  </div>
+
+  <div class="card card-sm" style="margin-bottom:14px">
+    <div style="font-size:11px;color:#f6c945;font-weight:700;letter-spacing:.4px;text-transform:uppercase;margin-bottom:10px">Agregar tiempo</div>
+    <div style="display:flex;gap:8px;margin-bottom:10px">
+      <button type="button" id="btn-jtipo-ocio" class="jtipo-btn jtipo-active-ocio" onclick="_setJornadaTipo('OCIO')">☕ Tiempo Ocio</button>
+      <button type="button" id="btn-jtipo-paro" class="jtipo-btn" onclick="_setJornadaTipo('PARO')">⚠️ Tiempo de Avería</button>
+    </div>
+    <div class="fg" id="j-fg-motivo-sel" style="margin-bottom:10px">
+      <select id="j-motivo"><option value="">— Selecciona motivo —</option></select>
+    </div>
+    <div class="fg" id="j-fg-motivo-txt" style="margin-bottom:10px;display:none">
+      <input type="text" id="j-motivo-txt" placeholder="Describe qué se detuvo/falló">
+    </div>
+    <div class="fg" style="margin-bottom:10px">
+      <input type="number" id="j-horas" min="0.25" step="0.25" placeholder="Horas (ej. 1.5)">
+    </div>
+    <div class="fg" style="margin-bottom:0">
+      <input type="text" id="j-desc" placeholder="Descripción (opcional)">
+    </div>
+    <button class="btn" id="btn-jorn-agregar" style="background:linear-gradient(135deg,#eab308,#ca8a04);margin:12px 0 0" onclick="submitOcio()">+ Agregar</button>
+  </div>
+
+
+  <div class="spacer"></div>
+  <button class="btn btn-green" id="btn-jorn-cerrar" disabled onclick="jornadaCerrarTurno()">Cerrar Turno</button>
+  <button class="btn btn-ghost" onclick="goMain()">Cancelar</button>
+</div>
+
+<!-- RESULTADO -->
+<div id="s-result" class="screen">
+  <div class="ri" id="r-icon"></div>
+  <div class="rt" id="r-title"></div>
+  <div class="rm" id="r-msg"></div>
+  <div class="rm" id="r-aviso" style="display:none;color:#eab308;font-weight:600;margin:6px 0 14px"></div>
+  <button class="btn btn-blue" style="max-width:300px" onclick="goMain()">Volver al inicio</button>
+</div>
+
+<script>
+var GAS   = 'https://script.google.com/macros/s/AKfycbzjzUaJi9MJRVx30rmATrFVfGZtG86nRzzaRf_RfGei1BIPf5ymFaI_TYXn3Eak-Wwc/exec';
+var TOKEN = new URLSearchParams(window.location.search).get('kiosk') || '';
+var ST    = null;
+var _timer = null;
+var _jornadaHFinal   = null;  // hFinal del intento de cierre pendiente de justificar
+var _cameFromJornada = false; // true si "Actividad" se abrió desde la pantalla de justificar jornada
+var _cameFromCierreGap = false; // true si "Actividad" se abrió porque el cierre dio "requiereWebApp" (gap sin registrar)
+var _jornadaTipoActual = 'OCIO'; // 'OCIO' o 'PARO' — selector en Justificar Jornada
+var MOTIVOS_OCIO_DEFAULT = ['Lluvia / Clima', 'Espera de material/repuesto', 'Sin asignación de trabajo',
+  'Descanso del operador', 'Mantenimiento menor', 'Traslado a otra zona',
+  'Reunión / Capacitación', 'Falta de combustible'];
+
+function show(id) {
+  document.querySelectorAll('.screen').forEach(function(s) { s.classList.remove('active'); });
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0, 0);
+}
+
+function apiGet(params) {
+  var url = GAS + '?api=kiosk&token=' + encodeURIComponent(TOKEN);
+  Object.keys(params).forEach(function(k) {
+    url += '&' + encodeURIComponent(k) + '=' + encodeURIComponent(params[k]);
+  });
+  return fetch(url).then(function(r) {
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  });
+}
+
+function apiPost(body) {
+  body.token = TOKEN;
+  return fetch(GAS, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain' },
+    body: JSON.stringify(body)
+  }).then(function(r) {
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  });
+}
+
+function calcElapsed(fechaStr) {
+  if (!fechaStr) return '';
+  var s = new Date(fechaStr.replace('T', ' '));
+  if (isNaN(s.getTime())) return '';
+  var ms = Date.now() - s.getTime();
+  if (ms < 0) return '';
+  var h = Math.floor(ms / 3600000);
+  var m = Math.floor((ms % 3600000) / 60000);
+  return h > 0 ? h + 'h ' + (m > 0 ? m + 'm' : '') : (m || 1) + 'm';
+}
+
+function startElapsedTimer(fechaStr) {
+  if (_timer) clearInterval(_timer);
+  var el = document.getElementById('m-elapsed');
+  if (!el) return;
+  function upd() {
+    var t = calcElapsed(fechaStr);
+    if (t) { el.style.display = ''; el.textContent = '⏱ ' + t; }
+    else     el.style.display = 'none';
+  }
+  upd();
+  _timer = setInterval(upd, 60000);
+}
+
+function goMain() { cargarEstado(); }
+
+function cargarEstado() {
+  show('s-loading');
+  if (_timer) { clearInterval(_timer); _timer = null; }
+  if (!TOKEN) {
+    show('s-error');
+    document.getElementById('err-msg').textContent =
+      'Este QR no contiene un token válido. Escanea el QR correcto generado desde el sistema.';
+    return;
+  }
+  apiGet({ action: 'estado' })
+    .then(function(data) {
+      if (!data.valid) {
+        show('s-error');
+        document.getElementById('err-msg').textContent = data.mensaje || 'QR inválido o revocado.';
+        return;
+      }
+      ST = data;
+      renderMain();
+      show('s-main');
+    })
+    .catch(function() {
+      show('s-error');
+      document.getElementById('err-msg').textContent =
+        'No se pudo conectar con el servidor.\nVerifica tu conexión a internet e intenta de nuevo.';
+    });
+}
+
+function renderMain() {
+  var eq = ST.equipo;
+  document.getElementById('m-nombre').textContent = eq.nombre;
+  document.getElementById('m-codigo').textContent = eq.codigo + (eq.modelo ? ' · ' + eq.modelo : '');
+  document.getElementById('m-tipo').textContent   = eq.tipo || 'Equipo';
+
+  var badge    = document.getElementById('m-badge');
+  var elapsed  = document.getElementById('m-elapsed');
+  var infoDiv  = document.getElementById('m-info-rows');
+  var rowAct   = document.getElementById('m-row-act');
+  var btnCer   = document.getElementById('btn-cerrar');
+  var btnIni   = document.getElementById('btn-iniciar');
+
+  if (ST.turnoAbierto && ST.datosTurno) {
+    var dt = ST.datosTurno;
+    badge.className = 'badge b-active';
+    badge.innerHTML = '<div class="dot"></div> ACTIVO';
+    elapsed.style.display = '';
+    startElapsedTimer(dt.fechaInicio);
+
+    var uLbl = eq.unidad === 'kms' ? 'Km inicial' : 'Horóm. inicial';
+    infoDiv.innerHTML =
+      irow('👤', 'Operador', dt.operador) +
+      irow('📁', 'Proyecto',  dt.proyecto) +
+      irow('🕐', uLbl,        dt.hInicial != null ? dt.hInicial + ' ' + eq.unidad : '—') +
+      (eq.proyecto && eq.proyecto !== dt.proyecto ? irow('📍', 'Área', eq.proyecto) : '');
+
+    rowAct.style.display = 'grid';
+    btnCer.style.display = 'block';
+    btnIni.style.display = 'none';
+    document.getElementById('btn-servicio').style.display = 'block';
+  } else {
+    document.getElementById('btn-servicio').style.display = 'none';
+    badge.className = 'badge b-idle';
+    badge.innerHTML = '<div class="dot"></div> SIN TURNO';
+    elapsed.style.display = 'none';
+
+    var refTxt = ST.ultimoHorometro != null
+      ? 'Último registro: ' + ST.ultimoHorometro + ' ' + eq.unidad
+      : 'Sin registros previos';
+    infoDiv.innerHTML =
+      (eq.proyecto ? irow('📍', 'Área', eq.proyecto) : '') +
+      '<div class="irow"><span class="irow-icon">🕐</span>' +
+        '<span style="font-size:13px;color:var(--text2)">' + esc(refTxt) + '</span></div>';
+
+    rowAct.style.display = 'none';
+    btnCer.style.display = 'none';
+    btnIni.style.display = 'block';
+  }
+}
+
+function irow(icon, lbl, val) {
+  return '<div class="irow">' +
+    '<span class="irow-icon">' + icon + '</span>' +
+    '<span class="irow-lbl">'  + esc(lbl) + '</span>' +
+    '<span class="irow-val">'  + esc(String(val == null ? '—' : val)) + '</span>' +
+  '</div>';
+}
+
+function goIniciar() {
+  var eq = ST.equipo;
+  document.getElementById('i-eq').textContent = eq.codigo + ' · ' + eq.nombre;
+  document.getElementById('i-horo-lbl').textContent =
+    eq.unidad === 'kms' ? 'Kilómetros iniciales' : 'Horómetro inicial';
+
+  var dl = document.getElementById('i-op-list');
+  dl.innerHTML = '';
+  (ST.operadores || []).forEach(function(op) {
+    dl.innerHTML += '<option value="' + esc(op) + '">';
+  });
+  document.getElementById('i-operador').value = '';
+
+  var selPr = document.getElementById('i-proyecto');
+  selPr.innerHTML = '<option value="">— Selecciona proyecto —</option>';
+  (ST.proyectos || []).forEach(function(p) {
+    selPr.innerHTML += '<option value="' + esc(p) + '"' + (p === eq.proyecto ? ' selected' : '') + '>' + esc(p) + '</option>';
+  });
+
+  var ref = ST.ultimoHorometro;
+  document.getElementById('i-horo-hint').textContent = ref != null
+    ? 'Referencia: último cierre = ' + ref + ' ' + eq.unidad
+    : 'Primer registro de este equipo';
+  document.getElementById('i-horo').value = '';
+  var chkDan = document.getElementById('i-danado'); if (chkDan) chkDan.checked = false;
+  setBtn('btn-ini-ok', false, 'Confirmar Inicio de Turno');
+  show('s-iniciar');
+}
+
+function submitIniciar() {
+  var operador = document.getElementById('i-operador').value.trim();
+  var proyecto = document.getElementById('i-proyecto').value.trim();
+  var hStr     = document.getElementById('i-horo').value;
+  var hInicial = parseFloat(hStr);
+  if (!operador) { alert('Selecciona el operador responsable.'); return; }
+  if (!proyecto) { alert('Selecciona el proyecto.'); return; }
+  if (hStr === '' || isNaN(hInicial)) { alert('Ingresa el horómetro / kilómetros inicial.'); return; }
+
+  setBtn('btn-ini-ok', true, 'Enviando...');
+  var danado = !!(document.getElementById('i-danado') || {}).checked;
+  apiPost({ action: 'abrirTurno', operador: operador, proyecto: proyecto, hInicial: hInicial, horometroDanado: danado })
+    .then(function(res) {
+      if (res.success) {
+        showResult('✅', 'Turno Iniciado', res.mensaje || 'El turno fue registrado correctamente.', res.avisoTraslado || '');
+      } else {
+        setBtn('btn-ini-ok', false, 'Confirmar Inicio de Turno');
+        showResult('❌', 'No se pudo iniciar', res.mensaje || 'Error desconocido.');
+      }
+    })
+    .catch(function() {
+      setBtn('btn-ini-ok', false, 'Confirmar Inicio de Turno');
+      showResult('❌', 'Error de conexión', 'No se pudo conectar. Intenta de nuevo.');
+    });
+}
+
+function goCerrar() {
+  var dt = ST.datosTurno;
+  var eq = ST.equipo;
+  var uLbl = eq.unidad === 'kms' ? 'Km inicial' : 'Horóm. inicial';
+  document.getElementById('c-info').innerHTML =
+    '<div style="font-size:11px;color:var(--text2);font-weight:700;letter-spacing:.4px;text-transform:uppercase">Turno activo</div>' +
+    '<div style="font-weight:600;font-size:15px;margin:6px 0 12px">' + esc(eq.codigo + ' · ' + eq.nombre) + '</div>' +
+    '<div>' +
+      irow('👤', 'Operador',  dt.operador) +
+      irow('📁', 'Proyecto',  dt.proyecto) +
+      irow('📅', 'Inicio',    (dt.fechaInicio || '').substring(0, 10) || '—') +
+      irow('🕐', uLbl,        dt.hInicial != null ? dt.hInicial + ' ' + eq.unidad : '—') +
+    '</div>';
+  document.getElementById('c-horo-lbl').textContent =
+    eq.unidad === 'kms' ? 'Kilómetros finales' : 'Horómetro final';
+  document.getElementById('c-horo-hint').textContent =
+    'Debe ser mayor o igual a ' + dt.hInicial + ' ' + eq.unidad;
+  document.getElementById('c-horo').value = '';
+  setBtn('btn-cer-ok', false, 'Confirmar Cierre de Turno');
+  show('s-cerrar');
+}
+
+function submitCerrar() {
+  var hStr   = document.getElementById('c-horo').value;
+  var hFinal = parseFloat(hStr);
+  if (hStr === '' || isNaN(hFinal)) { alert('Ingresa el horómetro / kilómetros final.'); return; }
+
+  setBtn('btn-cer-ok', true, 'Cerrando...');
+  intentarCerrarTurno(hFinal).then(function(cerrado) {
+    if (!cerrado) setBtn('btn-cer-ok', false, 'Confirmar Cierre de Turno');
+  });
+}
+
+// Intenta cerrar el turno. Si el backend responde que faltan horas de jornada por
+// justificar, abre la pantalla de "Justificar Jornada" en vez de mostrar un error.
+// Devuelve una promesa que resuelve a true si el turno quedó cerrado.
+function intentarCerrarTurno(hFinal) {
+  return apiPost({ action: 'cerrarTurno', hFinal: hFinal })
+    .then(function(res) {
+      if (res.success) {
+        showResult('✅', 'Turno Cerrado', res.mensaje || 'El turno fue cerrado correctamente.');
+        return true;
+      }
+      if (res.requiereJornada && res.balance) {
+        _jornadaHFinal = hFinal;
+        goJornada(res.balance);
+        return false;
+      }
+      if (res.requiereWebApp) {
+        // Hay horas sin registrar en actividades: el kiosk sí puede resolver esto con
+        // su propio form "Actividad" (mismo patrón que "Justificar Jornada", pero con su
+        // propio flag para no pisar _cameFromJornada: el "Volver" de cada caso navega
+        // a una pantalla distinta). Reintenta este cierre apenas se guarde la actividad.
+        if (res.ultimoHoroMetro !== undefined && ST) ST.horoIniActividad = res.ultimoHoroMetro;
+        _jornadaHFinal = (res.hFinal !== undefined) ? res.hFinal : hFinal;
+        _cameFromCierreGap = true;
+        alert(res.mensaje || 'Hay horas sin registrar en actividades. Registrala y el turno se cerrará solo.');
+        goActividad();
+        return false;
+      }
+      showResult('❌', 'No se pudo cerrar', res.mensaje || 'Error desconocido.');
+      return false;
+    })
+    .catch(function() {
+      showResult('❌', 'Error de conexión', 'No se pudo conectar. Intenta de nuevo.');
+      return false;
+    });
+}
+
+function goFalla() {
+  var eq = ST.equipo;
+  var dt = ST.datosTurno;
+  document.getElementById('f-eq').textContent = eq.codigo + ' · ' + eq.nombre;
+  document.getElementById('f-op').textContent = dt ? 'Operador: ' + dt.operador : '';
+
+  // Llenar selector de sistema con la lista que manda el backend.
+  // Si no hay lista (o backend viejo), se oculta el campo y todo sigue igual.
+  var selSis = document.getElementById('f-sistema');
+  var fgSis  = document.getElementById('f-fg-sistema');
+  var sistemas = ST.sistemas || [];
+  if (selSis && fgSis) {
+    if (sistemas.length > 0) {
+      selSis.innerHTML = '<option value="">— Selecciona sistema —</option>';
+      sistemas.forEach(function(s) {
+        selSis.innerHTML += '<option value="' + esc(s) + '">' + esc(s) + '</option>';
+      });
+      selSis.value = '';
+      fgSis.style.display = '';
+    } else {
+      fgSis.style.display = 'none';
+    }
+  }
+
+  document.getElementById('f-desc').value = '';
+  document.getElementById('f-tipo').value = 'Solo Reporte';
+  document.getElementById('f-prio').value = 'MEDIA';
+  document.getElementById('f-tiempoparo').value = '';
+  _toggleFTiempoParo();
+  setBtn('btn-falla-ok', false, 'Enviar Reporte de Falla');
+  show('s-falla');
+}
+
+// Muestra el campo "Tiempo de avería" solo cuando el reporte implica que el equipo
+// se detuvo (Avería Parcial/Total) — no tiene sentido para "Solo Reporte".
+function _toggleFTiempoParo() {
+  var tipo = document.getElementById('f-tipo').value;
+  var fg = document.getElementById('f-fg-tiempoparo');
+  if (fg) fg.style.display = (tipo === 'Solo Reporte') ? 'none' : '';
+}
+
+function submitFalla() {
+  var desc = document.getElementById('f-desc').value.trim();
+  var tipo = document.getElementById('f-tipo').value;
+  var prio = document.getElementById('f-prio').value;
+  var selSis = document.getElementById('f-sistema');
+  var sistema = selSis ? selSis.value.trim() : '';
+  if (!desc) { alert('Describe la falla antes de enviar.'); return; }
+  var tiempoParo = 0;
+  if (tipo !== 'Solo Reporte') {
+    tiempoParo = parseFloat(document.getElementById('f-tiempoparo').value) || 0;
+    if (tiempoParo < 0) tiempoParo = 0;
+  }
+
+  setBtn('btn-falla-ok', true, 'Enviando...');
+  apiPost({ action: 'registrarFalla', falla: desc, sistema: sistema, tipoReporte: tipo, prioridad: prio, tiempoParo: tiempoParo })
+    .then(function(res) {
+      if (res.success) {
+        var msg = res.mensaje || 'Reporte enviado a Mesa de Ayuda.';
+        if (res.idFalla) msg += '\nID: ' + res.idFalla;
+        showResult('✅', 'Falla Reportada', msg);
+      } else {
+        setBtn('btn-falla-ok', false, 'Enviar Reporte de Falla');
+        showResult('❌', 'No se pudo enviar', res.mensaje || 'Error desconocido.');
+      }
+    })
+    .catch(function() {
+      setBtn('btn-falla-ok', false, 'Enviar Reporte de Falla');
+      showResult('❌', 'Error de conexión', 'No se pudo conectar. Intenta de nuevo.');
+    });
+}
+
+// ── Servicio / Avería ──────────────────────────────────────────────────────────
+// Registra tiempo de avería por servicio técnico/mecánico SIN crear falla: usa la acción
+// 'agregarTiempoOcio' con tipo 'SERVICIO' (suma a Avería del turno; solo con turno abierto).
+var SERVICIOS_DEFAULT = ['Engrase', 'Cambio de aceite / filtros', 'Revisión mecánica',
+  'Lavado', 'Calibración / ajuste', 'Carga de combustible', 'Otro servicio'];
+
+function goServicio() {
+  var eq = ST.equipo;
+  var dt = ST.datosTurno;
+  document.getElementById('sv-eq').textContent = eq.codigo + ' · ' + eq.nombre;
+  document.getElementById('sv-op').textContent = dt ? 'Operador: ' + dt.operador : '';
+  var lista = (ST.serviciosParo && ST.serviciosParo.length > 0) ? ST.serviciosParo : SERVICIOS_DEFAULT;
+  var sel = document.getElementById('sv-actividad');
+  sel.innerHTML = '<option value="">— Selecciona servicio —</option>' +
+    lista.map(function(s) { return '<option value="' + esc(s) + '">' + esc(s) + '</option>'; }).join('');
+  sel.value = '';
+  document.getElementById('sv-tiempo').value = '';
+  document.getElementById('sv-unidad').value = 'min';
+  document.getElementById('sv-desc').value = '';
+  document.getElementById('sv-calc').textContent = '';
+  setBtn('btn-sv-ok', false, 'Guardar Servicio');
+  show('s-servicio');
+}
+
+function _svHoras() {
+  var v = parseFloat(document.getElementById('sv-tiempo').value);
+  if (isNaN(v) || v <= 0) return 0;
+  return document.getElementById('sv-unidad').value === 'min' ? v / 60 : v;
+}
+
+function _svCalc() {
+  var h = _svHoras();
+  var el = document.getElementById('sv-calc');
+  if (h > 0) {
+    var mins = Math.round(h * 60);
+    el.textContent = 'Se registrarán ' + h.toFixed(2) + ' h (' + Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min) de avería';
+  } else {
+    el.textContent = '';
+  }
+}
+
+function submitServicio() {
+  var actividad = document.getElementById('sv-actividad').value.trim();
+  var horas = +_svHoras().toFixed(4);
+  var desc = document.getElementById('sv-desc').value.trim();
+  if (!actividad) { alert('Selecciona el servicio realizado.'); return; }
+  if (!(horas > 0)) { alert('Ingresa el tiempo de avería.'); return; }
+  if (horas > 24) { alert('No se pueden reportar más de 24 horas en un solo registro.'); return; }
+
+  setBtn('btn-sv-ok', true, 'Guardando...');
+  apiPost({ action: 'agregarTiempoOcio', motivo: actividad, horas: horas, descripcion: desc, tipo: 'SERVICIO' })
+    .then(function(res) {
+      if (res.success) {
+        showResult('✅', 'Servicio Registrado', actividad + '\n' + horas.toFixed(2) + ' h de avería sumadas al turno.');
+      } else {
+        setBtn('btn-sv-ok', false, 'Guardar Servicio');
+        showResult('❌', 'No se pudo registrar', res.mensaje || 'Error desconocido.');
+      }
+    })
+    .catch(function() {
+      setBtn('btn-sv-ok', false, 'Guardar Servicio');
+      showResult('❌', 'Error de conexión', 'No se pudo conectar. Intenta de nuevo.');
+    });
+}
+
+function goActividad() {
+  var eq = ST.equipo;
+  var dt = ST.datosTurno;
+  document.getElementById('a-eq').textContent = eq.codigo + ' · ' + eq.nombre;
+  document.getElementById('a-turno').textContent = dt
+    ? 'Proyecto: ' + dt.proyecto + '  ·  Op: ' + dt.operador : '';
+
+  var cats   = ST.actividades || [];
+  var fgSel  = document.getElementById('a-fg-sel');
+  var fgTxt  = document.getElementById('a-fg-txt');
+  if (cats.length > 0) {
+    var selAct = document.getElementById('a-actividad');
+    selAct.innerHTML = '<option value="">— Selecciona actividad —</option>';
+    cats.forEach(function(c) {
+      selAct.innerHTML += '<option value="' + esc(c) + '">' + esc(c) + '</option>';
+    });
+    fgSel.style.display = '';
+    fgTxt.style.display = 'none';
+  } else {
+    fgSel.style.display = 'none';
+    fgTxt.style.display = '';
+    document.getElementById('a-actividad-txt').value = '';
+  }
+
+  document.getElementById('a-desc').value = '';
+  document.getElementById('a-horo-lbl').textContent =
+    eq.unidad === 'kms' ? 'Kilómetros finales' : 'Horómetro final';
+  var ref = ST.horoIniActividad;
+  document.getElementById('a-horo-hint').textContent = ref != null
+    ? 'Referencia: último registrado = ' + ref + ' ' + eq.unidad : '';
+  document.getElementById('a-horo').value = '';
+  setBtn('btn-act-ok', false, 'Registrar Actividad');
+  show('s-actividad');
+}
+
+function submitActividad() {
+  var cats = ST.actividades || [];
+  var actividad;
+  if (cats.length > 0) {
+    actividad = document.getElementById('a-actividad').value.trim();
+    if (!actividad) { alert('Selecciona una actividad.'); return; }
+  } else {
+    actividad = document.getElementById('a-actividad-txt').value.trim();
+    if (!actividad) { alert('Describe la actividad realizada.'); return; }
+  }
+  var desc = document.getElementById('a-desc').value.trim();
+  var hStr = document.getElementById('a-horo').value;
+  var hFin = parseFloat(hStr);
+  if (hStr === '' || isNaN(hFin)) { alert('Ingresa el horómetro / kilómetros final.'); return; }
+
+  setBtn('btn-act-ok', true, 'Registrando...');
+  apiPost({ action: 'registrarActividad', actividad: actividad, descripcion: desc, horoFin: hFin })
+    .then(function(res) {
+      if (res.success) {
+        if (_cameFromJornada || _cameFromCierreGap) {
+          // Volvimos de justificar jornada o de un cierre bloqueado por gap de
+          // actividades: reintentar el cierre en vez de mostrar la pantalla de
+          // resultado genérica, para no cortar el flujo del operador.
+          _cameFromJornada = false;
+          _cameFromCierreGap = false;
+          intentarCerrarTurno(_jornadaHFinal);
+        } else {
+          showResult('✅', 'Actividad Registrada', res.mensaje || 'La actividad fue registrada.');
+        }
+      } else {
+        setBtn('btn-act-ok', false, 'Registrar Actividad');
+        showResult('❌', 'No se pudo registrar', res.mensaje || 'Error desconocido.');
+      }
+    })
+    .catch(function() {
+      setBtn('btn-act-ok', false, 'Registrar Actividad');
+      showResult('❌', 'Error de conexión', 'No se pudo conectar. Intenta de nuevo.');
+    });
+}
+
+function volverDesdeActividad() {
+  if (_cameFromJornada) {
+    _cameFromJornada = false;
+    show('s-jornada');
+  } else if (_cameFromCierreGap) {
+    _cameFromCierreGap = false;
+    _jornadaHFinal = null;
+    goMain();
+  } else {
+    goMain();
+  }
+}
+
+// ── Justificar jornada (horas mínimas del equipo) ─────────────────────────────
+function goJornada(balance) {
+  document.getElementById('j-horas').value = '';
+  document.getElementById('j-desc').value = '';
+  _setJornadaTipo('OCIO');
+  renderJornada(balance);
+  show('s-jornada');
+}
+
+// Alterna entre "Tiempo Ocio" (no impacta Historial, solo justifica jornada) y
+// "Tiempo de Avería" (además suma a Registros col 8, igual que el avería de una Falla).
+// El motivo cambia de catálogo según el tipo: Ocio usa MOTIVO_OCIO, Avería reutiliza
+// el mismo catálogo de "Sistema afectado" que usa Reportar Falla (mismo criterio:
+// si no hay catálogo configurado, se deja texto libre en vez de una lista fija).
+function _setJornadaTipo(tipo) {
+  _jornadaTipoActual = tipo;
+  var bOcio = document.getElementById('btn-jtipo-ocio');
+  var bParo = document.getElementById('btn-jtipo-paro');
+  if (bOcio) bOcio.classList.toggle('jtipo-active-ocio', tipo === 'OCIO');
+  if (bParo) bParo.classList.toggle('jtipo-active-paro', tipo === 'PARO');
+
+  var fgSel = document.getElementById('j-fg-motivo-sel');
+  var fgTxt = document.getElementById('j-fg-motivo-txt');
+  var sel = document.getElementById('j-motivo');
+  var opciones = (tipo === 'PARO') ? (ST && ST.sistemas) || [] : ((ST && ST.motivosOcio && ST.motivosOcio.length > 0) ? ST.motivosOcio : MOTIVOS_OCIO_DEFAULT);
+  if (tipo !== 'PARO') opciones = opciones.filter(function(m) { return String(m).trim().toLowerCase() !== 'otros'; });
+  if (tipo === 'PARO') {
+    // Avería no pide motivo/sistema: solo horas + descripción opcional.
+    fgSel.style.display = 'none';
+    fgTxt.style.display = 'none';
+  } else if (opciones.length > 0) {
+    sel.innerHTML = '<option value="">— Selecciona motivo —</option>' +
+      opciones.map(function(m) { return '<option value="' + esc(m) + '">' + esc(m) + '</option>'; }).join('');
+    fgSel.style.display = '';
+    fgTxt.style.display = 'none';
+  } else {
+    fgSel.style.display = 'none';
+    fgTxt.style.display = '';
+    document.getElementById('j-motivo-txt').value = '';
+  }
+}
+
+// Arma el HTML de "Tiempos registrados" separando Avería y Ocio en dos grupos con su
+// propio encabezado, en vez de un solo listado mezclado con una etiqueta por fila.
+function _renderListaOcioParoAgrupada(items) {
+  var paro = items.filter(function(m) { return m.tipo === 'PARO'; });
+  var servicio = items.filter(function(m) { return m.tipo === 'SERVICIO'; });
+  var ocio = items.filter(function(m) { return m.tipo !== 'PARO' && m.tipo !== 'SERVICIO'; });
+  var renderFila = function(m, color) {
+    return '<div style="display:flex;justify-content:space-between;align-items:center;padding:6px 0">' +
+      '<span style="font-size:13px;color:var(--text2)">' + esc(m.motivo) +
+        (m.descripcion ? '<br><span style="font-size:11px;opacity:.7">' + esc(m.descripcion) + '</span>' : '') + '</span>' +
+      '<span style="font-size:13px;font-weight:700;color:' + color + '">' + (m.horas || 0).toFixed(2) + 'h</span>' +
+    '</div>';
+  };
+  var html = '';
+  if (paro.length > 0) {
+    html += '<p style="font-size:10px;font-weight:700;color:#f08a82;text-transform:uppercase;margin-bottom:4px">⚠️ Tiempo de Avería</p>' +
+      paro.map(function(m) { return renderFila(m, '#f08a82'); }).join('') +
+      '<div style="height:8px"></div>';
+  }
+  if (servicio.length > 0) {
+    html += '<p style="font-size:10px;font-weight:700;color:#f59a52;text-transform:uppercase;margin-bottom:4px">🔧 Servicio / Avería</p>' +
+      servicio.map(function(m) { return renderFila(m, '#f59a52'); }).join('') +
+      '<div style="height:8px"></div>';
+  }
+  if (ocio.length > 0) {
+    html += '<p style="font-size:10px;font-weight:700;color:#f6c945;text-transform:uppercase;margin-bottom:4px">☕ Tiempo Ocio</p>' +
+      ocio.map(function(m) { return renderFila(m, '#f6c945'); }).join('');
+  }
+  return html;
+}
+
+function renderJornada(balance) {
+  document.getElementById('j-horasAct').textContent   = (balance.horasActividad || 0).toFixed(1) + ' h';
+  document.getElementById('j-horasFalla').textContent = (balance.horasFalla || 0).toFixed(1) + ' h';
+  document.getElementById('j-horasOcio').textContent  = (balance.horasOcio || 0).toFixed(1) + ' h';
+  document.getElementById('j-total').textContent      = (balance.totalJustificado || 0).toFixed(1) + ' h';
+  document.getElementById('j-esperado').textContent   = (balance.esperadas || 8).toFixed(1) + ' h';
+
+  var nombresDia = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  document.getElementById('j-dia').textContent = '(' + (nombresDia[balance.dia] || '') + ')';
+
+  var faltan = balance.faltan || 0;
+  var ok = faltan <= (balance.tolerancia != null ? balance.tolerancia : 0.25);
+  document.getElementById('j-alerta-falta').style.display = ok ? 'none' : '';
+  document.getElementById('j-alerta-ok').style.display    = ok ? '' : 'none';
+  document.getElementById('j-faltan-h').textContent = faltan.toFixed(2);
+  setBtn('btn-jorn-cerrar', !ok, 'Cerrar Turno');
+
+  var lista = document.getElementById('j-lista-ocio');
+  var wrap  = document.getElementById('j-lista-ocio-wrap');
+  var motivosOcio = balance.motivosOcio || [];
+  if (motivosOcio.length === 0) {
+    wrap.style.display = 'none';
+  } else {
+    wrap.style.display = '';
+    lista.innerHTML = _renderListaOcioParoAgrupada(motivosOcio);
+  }
+}
+
+function submitOcio() {
+  var motivoVisible = document.getElementById('j-fg-motivo-sel').style.display !== 'none';
+  var motivo = (_jornadaTipoActual === 'PARO') ? 'Tiempo de Avería'
+    : (motivoVisible ? document.getElementById('j-motivo').value : document.getElementById('j-motivo-txt').value.trim());
+  var horas  = parseFloat(document.getElementById('j-horas').value);
+  var desc   = document.getElementById('j-desc').value.trim();
+  if (!motivo) { alert(motivoVisible ? 'Selecciona un motivo.' : 'Describe qué se detuvo/falló.'); return; }
+  if (isNaN(horas) || horas <= 0) { alert('Las horas deben ser mayor a 0.'); return; }
+
+  setBtn('btn-jorn-agregar', true, 'Agregando...');
+  apiPost({ action: 'agregarTiempoOcio', motivo: motivo, horas: horas, descripcion: desc, tipo: _jornadaTipoActual, hFinal: _jornadaHFinal })
+    .then(function(res) {
+      setBtn('btn-jorn-agregar', false, '+ Agregar');
+      if (res.success) {
+        document.getElementById('j-horas').value = '';
+        document.getElementById('j-desc').value = '';
+        renderJornada(res);
+      } else {
+        alert(res.mensaje || 'No se pudo agregar el tiempo ocio.');
+      }
+    })
+    .catch(function() {
+      setBtn('btn-jorn-agregar', false, '+ Agregar');
+      alert('Error de conexión. No se pudo agregar el tiempo ocio.');
+    });
+}
+
+function jornadaIrActividad() {
+  _cameFromJornada = true;
+  goActividad();
+}
+
+function jornadaCerrarTurno() {
+  // No es necesario restaurar el botón en el caso "no cerrado": si sigue faltando
+  // jornada, renderJornada() ya lo vuelve a deshabilitar con el texto correcto; si
+  // hubo otro error, se navega a s-result y el estado de este botón deja de importar.
+  setBtn('btn-jorn-cerrar', true, 'Cerrando...');
+  intentarCerrarTurno(_jornadaHFinal);
+}
+
+// ── Helpers ───────────────────────────────────────────────────────────────────
+function showResult(icon, title, msg, aviso) {
+  document.getElementById('r-icon').textContent  = icon;
+  document.getElementById('r-title').textContent = title;
+  document.getElementById('r-msg').textContent   = msg;
+  // Aviso informativo (no bloquea): ej. equipo con cuota fija en un proyecto distinto al asignado
+  var av = document.getElementById('r-aviso');
+  if (av) { av.textContent = aviso ? '⚠️ ' + aviso : ''; av.style.display = aviso ? 'block' : 'none'; }
+  show('s-result');
+}
+
+function setBtn(id, disabled, text) {
+  var b = document.getElementById(id);
+  if (!b) return;
+  b.disabled    = disabled;
+  b.textContent = text;
+}
+
+function esc(s) {
+  return String(s == null ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+cargarEstado();
+</script>
+</body>
+</html>
